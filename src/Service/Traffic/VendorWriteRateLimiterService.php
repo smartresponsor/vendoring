@@ -119,12 +119,18 @@ final class VendorWriteRateLimiterService implements VendorWriteRateLimiterServi
                 $retained[] = $now;
             }
             $encoded = json_encode($retained, JSON_THROW_ON_ERROR);
+            $canonicalDir = realpath($dir);
+            if (false === $canonicalDir) {
+                return $denied;
+            }
             $tmp = @tempnam($dir, '.rate-');
             if (false === $tmp) {
                 return $denied;
             }
             try {
-                if (dirname($tmp) !== $dir || !@chmod($tmp, 0600)
+                clearstatcache(true, $dir);
+                if (is_link($dir) || realpath($dir) !== $canonicalDir
+                    || realpath(dirname($tmp)) !== $canonicalDir || !@chmod($tmp, 0600)
                     || strlen($encoded) !== @file_put_contents($tmp, $encoded)
                     || !@rename($tmp, $path)) {
                     return $denied;
